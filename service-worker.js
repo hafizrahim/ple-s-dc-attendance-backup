@@ -16,20 +16,6 @@ firebase.initializeApp({
   appId: "1:207023243233:web:83f4d4fa28b8ad35af1ca0",
 });
 
-const messaging = firebase.messaging();
-
-messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title ||
-    "PLE/S DC Attendance";
-
-  const options = {
-    body: payload.notification?.body ||
-      "You have an attendance reminder.",
-    icon: "./icon-192.png"
-  };
-
-  self.registration.showNotification(title, options);
-});
 const CACHE_NAME = "dc-attendance-v6";
 
 const APP_FILES = [
