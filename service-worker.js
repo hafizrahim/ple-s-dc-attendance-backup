@@ -36,7 +36,7 @@ messaging.onBackgroundMessage((payload) => {
   return self.registration.showNotification(title, options);
 });
 
-const CACHE_NAME = "dc-attendance-v6";
+const CACHE_NAME = "dc-attendance-v7";
 
 const APP_FILES = [
   "./",
