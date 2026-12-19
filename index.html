@@ -1,0 +1,389 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>PLE/S DC Daily Attendance</title>
+
+  <meta name="theme-color" content="#1f2937">
+  <meta name="description" content="PLE/S DC Daily Attendance System">
+
+  <!-- Android PWA -->
+  <link rel="manifest" href="./manifest.json">
+
+  <!-- iPhone PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="DC Attendance">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f5f7;
+      margin: 0;
+      padding: 24px;
+      color: #1f2937;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 420px;
+      margin: 60px auto;
+      background: white;
+      padding: 30px 20px;
+      border-radius: 16px;
+      box-shadow: 0 4px 18px rgba(0,0,0,.08);
+    }
+
+    h2 {
+      margin-bottom: 12px;
+    }
+
+    p {
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #1f2937;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #installButton {
+      background: #2563eb;
+      display: none;
+    }
+
+    .note {
+      font-size: 13px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h2>PLE/S DC Daily Attendance</h2>
+
+    <p>
+      Daily Staff Attendance System - v2
+    </p>
+
+    <button onclick="openAttendance()">
+      Open Attendance System
+    </button>
+
+    
+    <div id="updateMessage" style="display:none; margin-top:20px; padding:15px; background:#eff6ff; border-radius:10px; color:#1e40af; text-align:left;">
+      <strong>App Update Available</strong>
+      <p>
+        A new version of PLE/S DC Daily Attendance is available.
+        Update now to get the latest improvements.
+      </p>
+      <button id="updateButton" style="background:#2563eb; color:white;">
+        Update Now
+      </button>
+    </div>
+
+    <div id="offlineMessage" style="display:none; margin-top:20px; padding:15px; background:#fff7ed; border-radius:10px; color:#9a3412;">
+      <strong>No Internet Connection</strong>
+      <p>
+        You are currently offline. Please connect to the internet
+        to access the attendance system and submit your attendance.
+      </p>
+      <button onclick="retryConnection()">Try Again</button>
+    </div>
+    
+    <button id="installButton">
+      Install Attendance App
+    </button>
+
+    <p class="note" id="installNote">
+      You can add this application to your home screen.
+    </p>
+    <div style="margin-top:20px;">
+  <button id="enableNotifications">
+    Enable Notifications
+  </button>
+
+  <div style="margin-top:20px;">
+    <label for="pairingCode">Pairing Code</label>
+    <input
+      id="pairingCode"
+      type="text"
+      placeholder="Enter code from Admin Portal"
+      autocomplete="off"
+      style="width:100%;padding:12px;box-sizing:border-box;margin-top:8px;"
+    >
+
+    <button id="linkDevice">
+      Link This Device
+    </button>
+
+    <p id="pairingMsg"></p>
+  </div>
+</div>
+  </div>
+
+  
+<script>
+  const APP_URL =
+    "https://script.google.com/macros/s/AKfycbxYAainbwZz0n1a5zvRR0Ax7QPuInIG9QRfUMWjiRtVV-swY8cqwJrwS8m8Kdrw9pAB/exec";
+
+  function openAttendance() {
+    if (!navigator.onLine) {
+      document.getElementById("offlineMessage").style.display = "block";
+      return;
+    }
+
+    document.getElementById("offlineMessage").style.display = "none";
+    window.location.href = APP_URL;
+  }
+
+  function retryConnection() {
+    if (navigator.onLine) {
+      openAttendance();
+    } else {
+      document.getElementById("offlineMessage").style.display = "block";
+    }
+  }
+
+  
+  
+  // Register Service Worker and detect updates
+  let swRegistration;
+  let updateApproved = false;
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", async () => {
+      const updateMessage = document.getElementById("updateMessage");
+      const updateButton = document.getElementById("updateButton");
+
+      try {
+        swRegistration = await navigator.serviceWorker.register(
+          "./service-worker.js"
+        );
+
+        function showUpdate() {
+          if (swRegistration.waiting && navigator.serviceWorker.controller) {
+            updateMessage.style.display = "block";
+          }
+        }
+
+        function checkForUpdates() {
+          swRegistration.update().catch(error => {
+            console.error("Update check failed:", error);
+          });
+        }
+
+        showUpdate();
+
+        swRegistration.addEventListener("updatefound", () => {
+          const newWorker = swRegistration.installing;
+
+          if (!newWorker) return;
+
+          newWorker.addEventListener("statechange", () => {
+            if (
+              newWorker.state === "installed" &&
+              navigator.serviceWorker.controller
+            ) {
+              showUpdate();
+            }
+          });
+        });
+
+        updateButton.addEventListener("click", () => {
+          if (!swRegistration.waiting) {
+            checkForUpdates();
+            return;
+          }
+
+          updateApproved = true;
+
+          swRegistration.waiting.postMessage({
+            type: "SKIP_WAITING"
+          });
+        });
+
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (updateApproved) {
+            window.location.reload();
+          }
+        });
+
+        // Check again when the user returns to the app
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            checkForUpdates();
+            showUpdate();
+          }
+        });
+
+      } catch (error) {
+        console.error("Service Worker registration failed:", error);
+      }
+    });
+  }
+
+
+
+  // Android installation
+  let deferredPrompt;
+
+  const installButton = document.getElementById("installButton");
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredPrompt = event;
+    installButton.style.display = "block";
+  });
+
+  installButton.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+
+    deferredPrompt = null;
+    installButton.style.display = "none";
+  });
+
+  // iPhone instructions
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+
+  if (isIOS && !isStandalone) {
+    document.getElementById("installNote").textContent =
+      "To install: Open in Safari, tap Share, then Add to Home Screen.";
+  }
+
+  // Internet connection monitoring
+  window.addEventListener("online", () => {
+    document.getElementById("offlineMessage").style.display = "none";
+  });
+
+  window.addEventListener("offline", () => {
+    document.getElementById("offlineMessage").style.display = "block";
+  });
+</script>
+  
+<script type="module">
+  import { initializeApp } from
+    "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+
+  import { getMessaging, getToken } from
+    "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBEYMCuoKz0kP5kGP0Vn7wvy1VBKTrdeZk",
+    authDomain: "ple-s-attendance-system.firebaseapp.com",
+    projectId: "ple-s-attendance-system",
+    storageBucket: "ple-s-attendance-system.firebasestorage.app",
+    messagingSenderId: "207023243233",
+    appId: "1:207023243233:web:83f4d4fa28b8ad35af1ca0",
+  };
+
+  const VAPID_KEY = "BIxhNXnPJYBknDrBabJzc37exRUie_c5GaL-tBxYyPW-8BgBEkQyj6aZhWzXHzj3aBsQxh9DaDiHAn-m8bCku_o";
+
+  const APP_URL =
+    "https://script.google.com/macros/s/AKfycbxYAainbwZz0n1a5zvRR0Ax7QPuInIG9QRfUMWjiRtVV-swY8cqwJrwS8m8Kdrw9pAB/exec";
+
+  const app = initializeApp(firebaseConfig);
+  const messaging = getMessaging(app);
+
+  let currentFcmToken = "";
+
+  document.getElementById("enableNotifications")
+    .addEventListener("click", async () => {
+      try {
+        const permission = await Notification.requestPermission();
+
+        if (permission !== "granted") {
+          alert("Notification permission was not granted.");
+          return;
+        }
+
+        const registration = await navigator.serviceWorker.register(
+          "./service-worker.js"
+        );
+
+        const token = await getToken(messaging, {
+          vapidKey: VAPID_KEY,
+          serviceWorkerRegistration: registration
+        });
+
+        if (!token) {
+          alert("Unable to obtain notification token.");
+          return;
+        }
+
+        currentFcmToken = token;
+        alert("Notifications enabled successfully.");
+
+      } catch (error) {
+        console.error("FCM Error:", error);
+        alert("Error: " + error.code + "\n" + error.message);
+      }
+    });
+
+  document.getElementById("linkDevice")
+    .addEventListener("click", async () => {
+      const code = document.getElementById("pairingCode").value.trim();
+      const message = document.getElementById("pairingMsg");
+
+      if (!currentFcmToken) {
+        message.textContent = "Enable notifications first.";
+        return;
+      }
+
+      if (!code) {
+        message.textContent = "Please enter your pairing code.";
+        return;
+      }
+
+      message.textContent = "Sending registration request...";
+
+      const deviceType = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        ? "iOS"
+        : /android/i.test(navigator.userAgent)
+          ? "Android"
+          : "Desktop";
+
+      try {
+        await fetch(APP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain;charset=UTF-8"
+          },
+          body: JSON.stringify({
+            code: code,
+            fcmToken: currentFcmToken,
+            deviceType: deviceType
+          })
+        });
+
+        message.textContent =
+          "Request sent. Please verify device registration in Google Sheets.";
+
+      } catch (error) {
+        console.error("Pairing Error:", error);
+        message.textContent = "Unable to send registration request.";
+      }
+    });
+</script>
+
+</body>
+</html>
